@@ -6,17 +6,14 @@ import asyncio
 import hmac
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import FileResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from bot24.config import Settings
 from bot24.database import Database
 from bot24.engine import BotEngine
 
-bearer_scheme = HTTPBearer(auto_error=False)
 DASHBOARD_FILE = Path(__file__).with_name("dashboard.html")
 
 
@@ -52,10 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def require_control_token(
         request: Request,
-        credentials: Annotated[
-            HTTPAuthorizationCredentials | None,
-            Depends(bearer_scheme),
-        ],
+        authorization: str | None = Header(default=None),
     ) -> None:
         expected = request.app.state.settings.api_token
         if not expected:
@@ -63,7 +57,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Control endpoints are disabled. Set BOT_API_TOKEN.",
             )
-        supplied = credentials.credentials if credentials else ""
+        prefix = "Bearer "
+        if not authorization or not authorization.startswith(prefix):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="A valid bearer token is required.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        supplied = authorization[len(prefix):].strip()
         if not supplied or not hmac.compare_digest(supplied, expected):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -100,7 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.post("/api/control/pause")
     async def pause_worker(
         request: Request,
-        _authorized: Annotated[None, Depends(require_control_token)],
+        _authorized: None = Depends(require_control_token),
     ) -> dict[str, str]:
         engine: BotEngine = request.app.state.engine
         engine.pause()
@@ -109,7 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.post("/api/control/resume")
     async def resume_worker(
         request: Request,
-        _authorized: Annotated[None, Depends(require_control_token)],
+        _authorized: None = Depends(require_control_token),
     ) -> dict[str, str]:
         engine: BotEngine = request.app.state.engine
         engine.resume()
