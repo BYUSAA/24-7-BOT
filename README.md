@@ -1,25 +1,36 @@
 # 24-7-BOT
 
-A Python 24/7 bot runtime scaffold with a local web dashboard, SQLite persistence, health checks, and restart-ready deployment files.
+A Python-based, multi-asset trading research platform scaffold for Windows 11 development and eventual 24/7 VPS operation.
 
-**Current version:** the runtime foundation is implemented. The bot currently performs a heartbeat cycle and stores its state. Its real-world task has not been defined yet, so no trading, messaging, web automation, AI actions, or third-party account access is enabled.
+**Important current status:** this is not a live trading bot. The runtime currently runs a heartbeat, stores SQLite status/events, exposes a private dashboard, and includes an initial risk-check module and transparent market-regime classifier. It does not connect to brokers, ingest live market data, generate trading signals, or submit orders.
 
-## Features
+The trading-system design and data-source research are in [docs/TRADING_SYSTEM_DESIGN.md](docs/TRADING_SYSTEM_DESIGN.md).
+
+## Current capabilities
 
 - Asynchronous background worker with pause, resume, and graceful shutdown.
-- Persistent SQLite state, heartbeat timestamps, cycle count, and event history.
-- FastAPI dashboard and JSON API.
-- Bearer-token protection for pause and resume actions.
-- Docker Compose deployment with restart policy and persistent data volume.
-- Linux systemd service example for a VPS.
+- SQLite persistence for runtime state and event history.
+- FastAPI dashboard and JSON status/control API.
+- Bearer-token protection for pause and resume controls.
+- Validated long/short trade intent models.
+- Deterministic pre-trade risk checks for trade risk, aggregate open risk, daily loss, drawdown, position count, loss streak, and gross leverage.
+- Baseline price-series regime labels: uptrend, downtrend, range, and low/normal/high volatility.
+- Docker Compose restart configuration and persistent data volume.
+- Linux systemd service example for VPS deployment.
 - Windows PowerShell setup script and automated tests.
 - GitHub Actions test workflow.
+
+## Safety and performance claims
+
+A 90% win rate or account doubling every 2.5 days cannot be promised. The project must evaluate net expectancy after costs, average win/loss, profit factor, drawdown, tail losses, and out-of-sample performance. Strategy candidates must be tested in chronological walk-forward and paper-trading stages. Live execution remains disabled and is not implemented in this scaffold.
+
+The initial risk defaults are conservative simulation guardrails, not personalized financial advice and not a guarantee against losses. Do not use the project with a funded trading account until the venue-specific implementation, permissions, risk rules, and tests have been reviewed.
 
 ## Requirements
 
 - Python 3.12 or newer.
-- Windows 11 for local development, or Linux for a VPS.
-- Internet access to install dependencies and deploy. The runtime itself only needs internet if the bot's eventual task needs it.
+- Windows 11 for local development, or Linux for VPS hosting.
+- Internet to install dependencies and access live data sources when those are added.
 
 ## Run on Windows 11
 
@@ -36,11 +47,11 @@ python -m bot24.main
 
 Open http://127.0.0.1:8080 in your browser.
 
-The dashboard binds to localhost by default. Keep it that way for local development.
+The dashboard binds to localhost by default. Keep it private. Do not expose the control API directly to the public internet.
 
 ## Configuration
 
-Copy the example environment file to .env. Set BOT_API_TOKEN to a long, random secret before using pause/resume controls. Generate one in PowerShell:
+Copy .env.example to .env. Set BOT_API_TOKEN to a long, random secret before using pause/resume controls. Generate one in PowerShell:
 
 ~~~powershell
 [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
@@ -52,12 +63,12 @@ Important settings:
 |---|---|---|
 | BOT_ENVIRONMENT | Environment label | development |
 | BOT_DATABASE_PATH | SQLite file | data/bot.db |
-| BOT_HEARTBEAT_INTERVAL_SECONDS | Time between work cycles | 30 |
+| BOT_HEARTBEAT_INTERVAL_SECONDS | Worker cycle interval | 30 |
 | BOT_API_HOST | API bind address | 127.0.0.1 |
 | BOT_API_PORT | API port | 8080 |
 | BOT_API_TOKEN | Bearer token for control endpoints | empty (controls disabled) |
 
-Do not commit .env, passwords, API keys, or database files.
+Never commit .env, passwords, API keys, private keys, wallet seed phrases, or database files.
 
 ## Dashboard and API
 
@@ -92,36 +103,23 @@ docker compose up -d --build
 docker compose logs -f
 ~~~
 
-The container restarts unless explicitly stopped. Its port is published only on 127.0.0.1. For remote access, use an SSH tunnel or a properly secured HTTPS reverse proxy; do not expose the control API directly to the public internet.
+The container restarts unless explicitly stopped. Its port is published only on 127.0.0.1. For remote access, use an SSH tunnel or a secured HTTPS reverse proxy.
 
 ## 24/7 VPS deployment
 
-The included systemd service file is an example for a Linux VPS. It expects the repository at /opt/24-7-BOT, the virtual environment at /opt/24-7-BOT/.venv, and environment variables in /etc/24-7-bot.env.
+The included systemd service is an example for a Linux VPS. It expects the repository at /opt/24-7-BOT, the virtual environment at /opt/24-7-BOT/.venv, and environment variables in /etc/24-7-bot.env.
 
-A cloud VPS can continue running the bot while your Windows laptop is shut down. The service will still be subject to the hosting provider's availability, free-tier terms, and resource limits.
+A cloud VPS can continue running the bot while your Windows laptop is shut down. Service availability still depends on the hosting provider, free-tier terms, and resource limits.
 
-## Add the bot's actual task
+## Next development stages
 
-Implement the intended work in BotEngine.perform_bot_work() in src/bot24/engine.py. Keep each cycle safe to retry, avoid blocking the event loop, and persist important state.
+1. Confirm one broker/exchange and begin with one asset class.
+2. Implement historical/live data adapters with approved APIs and data licences.
+3. Add data normalization, quality checks, instrument metadata, and market calendars.
+4. Build backtesting with spread, commissions, funding, slippage, and realistic fill assumptions.
+5. Add paper execution and persistent trade journal.
+6. Add versioned strategy experiments, walk-forward validation, and weekend review jobs.
+7. Add monitored shadow mode and operational alerts.
+8. Consider live execution only after explicit user approval and instrument-specific safeguards.
 
-Before adding live actions, define:
-- what the bot should do and what triggers each action;
-- which websites, APIs, files, or accounts it may access;
-- which actions require confirmation;
-- acceptable rate limits, retry behavior, and failure alerts.
-
-## Security and reliability
-
-- Keep .env, credentials, and database files out of Git.
-- Use least-privilege credentials for integrations.
-- Keep the dashboard private or protect remote access with SSH/HTTPS and authentication.
-- Back up persistent data.
-- A 24/7 design aims for continuous operation but cannot guarantee zero downtime.
-
-## Next steps
-
-1. Specify the bot's real purpose and allowed actions.
-2. Implement and test that behavior.
-3. Add any required integrations and notifications.
-4. Deploy it to a 24/7 host after checking current free-tier and regional availability.
-5. Build a separate Windows desktop control panel later if needed.
+See [Trading System Design](docs/TRADING_SYSTEM_DESIGN.md) for the full architecture, data-source feasibility notes, and decisions required.
