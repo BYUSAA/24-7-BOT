@@ -1,0 +1,23 @@
+[Unit]
+Description=24-7-BOT background worker and control API
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=bot
+Group=bot
+WorkingDirectory=/opt/24-7-BOT
+EnvironmentFile=/etc/24-7-bot.env
+ExecStart=/opt/24-7-BOT/.venv/bin/python -m bot24.main
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+KillSignal=SIGINT
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/24-7-BOT/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,20 @@
+services:
+  bot:
+    build: .
+    container_name: 24-7-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      BOT_API_HOST: 0.0.0.0
+      BOT_DATABASE_PATH: /app/data/bot.db
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - bot-data:/app/data
+    init: true
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  bot-data:

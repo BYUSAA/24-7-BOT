@@ -1,130 +1,127 @@
 # 24-7-BOT
 
-A local-first, deployable Python bot service scaffold for Windows development and 24/7 hosting.
+A Python 24/7 bot runtime scaffold with a local web dashboard, SQLite persistence, health checks, and restart-ready deployment files.
 
-> **Current scope:** this first version includes the runtime foundation, heartbeat loop, health/status API, a small browser dashboard, pause/resume controls, SQLite event storage, tests, Docker, and a systemd example. The actual task the bot should perform is intentionally left as a clearly marked extension point until its purpose is specified.
+**Current version:** the runtime foundation is implemented. The bot currently performs a heartbeat cycle and stores its state. Its real-world task has not been defined yet, so no trading, messaging, web automation, AI actions, or third-party account access is enabled.
 
-## What it does today
+## Features
 
-- Runs an asynchronous background worker.
-- Writes a heartbeat and cycle count to a local SQLite database.
-- Exposes \`/healthz\`, \`/api/status\`, and \`/api/events\`.
-- Provides a dashboard at \`/\` with status refresh and pause/resume controls.
-- Protects control endpoints with a bearer token.
-- Restarts automatically under Docker or systemd configuration.
-- Can be developed and tested on Windows 11.
-
-It does **not** yet perform a domain-specific action, connect to an AI provider, or interact with third-party services. Those depend on what you want the bot to do.
+- Asynchronous background worker with pause, resume, and graceful shutdown.
+- Persistent SQLite state, heartbeat timestamps, cycle count, and event history.
+- FastAPI dashboard and JSON API.
+- Bearer-token protection for pause and resume actions.
+- Docker Compose deployment with restart policy and persistent data volume.
+- Linux systemd service example for a VPS.
+- Windows PowerShell setup script and automated tests.
+- GitHub Actions test workflow.
 
 ## Requirements
 
 - Python 3.12 or newer.
-- Windows 11, Linux, or macOS for development.
-- Internet only to install dependencies and deploy; the runtime itself can operate without internet if its task does not require online services.
+- Windows 11 for local development, or Linux for a VPS.
+- Internet access to install dependencies and deploy. The runtime itself only needs internet if the bot's eventual task needs it.
 
 ## Run on Windows 11
 
 Open PowerShell in the repository folder:
 
-\`\`\`powershell
+~~~powershell
 Copy-Item .env.example .env
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 python -m bot24.main
-\`\`\`
+~~~
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
+Open http://127.0.0.1:8080 in your browser.
 
-Alternatively, run \`.\scripts\run.ps1\` after reviewing \`.env\`.
+The dashboard binds to localhost by default. Keep it that way for local development.
 
-The default dashboard binds to localhost. Do not expose the control API directly to the public internet.
+## Configuration
 
-## Configure
+Copy the example environment file to .env. Set BOT_API_TOKEN to a long, random secret before using pause/resume controls. Generate one in PowerShell:
 
-Copy \`.env.example\` to \`.env\` and review these settings:
+~~~powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+~~~
+
+Important settings:
 
 | Variable | Purpose | Default |
 |---|---|---|
-| \`BOT_ENVIRONMENT\` | Environment label | \`development\` |
-| \`BOT_DATABASE_PATH\` | SQLite database path | \`data/bot.db\` |
-| \`BOT_HEARTBEAT_INTERVAL_SECONDS\` | Worker cycle interval | \`30\` |
-| \`BOT_API_HOST\` | API bind address | \`127.0.0.1\` |
-| \`BOT_API_PORT\` | API port | \`8080\` |
-| \`BOT_API_TOKEN\` | Bearer token for pause/resume | unset in code; set it before remote administration |
+| BOT_ENVIRONMENT | Environment label | development |
+| BOT_DATABASE_PATH | SQLite file | data/bot.db |
+| BOT_HEARTBEAT_INTERVAL_SECONDS | Time between work cycles | 30 |
+| BOT_API_HOST | API bind address | 127.0.0.1 |
+| BOT_API_PORT | API port | 8080 |
+| BOT_API_TOKEN | Bearer token for control endpoints | empty (controls disabled) |
 
-Generate a strong token rather than reusing a password. On PowerShell, one option is:
+Do not commit .env, passwords, API keys, or database files.
 
-\`\`\`powershell
-[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
-\`\`\`
+## Dashboard and API
 
-The dashboard keeps the token only in the current browser page memory; it is not saved to browser storage.
+- GET / — browser dashboard.
+- GET /healthz — process and database health.
+- GET /api/status — worker status, last heartbeat, and cycle count.
+- GET /api/events — recent event history.
+- POST /api/control/pause — pause worker (Bearer token required).
+- POST /api/control/resume — resume worker (Bearer token required).
 
-## API
+Example PowerShell request:
 
-- \`GET /\` — dashboard.
-- \`GET /healthz\` — process health check.
-- \`GET /api/status\` — runtime status and heartbeat.
-- \`GET /api/events\` — recent runtime events.
-- \`POST /api/control/pause\` — pause the worker (bearer token required).
-- \`POST /api/control/resume\` — resume the worker (bearer token required).
-
-Example:
-
-\`\`\`powershell
+~~~powershell
 $headers = @{ Authorization = "Bearer YOUR_BOT_API_TOKEN" }
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/api/control/pause -Headers $headers
-\`\`\`
+~~~
 
-## Tests
+## Run tests
 
-\`\`\`powershell
+~~~powershell
 python -m pytest
-\`\`\`
+~~~
 
 ## Run with Docker
 
-1. Copy \`.env.example\` to \`.env\`.
-2. Set \`BOT_API_TOKEN\` in \`.env\` to a strong random value.
-3. Start the service:
+1. Copy .env.example to .env.
+2. Set a strong BOT_API_TOKEN in .env.
+3. Run:
 
-\`\`\`bash
+~~~bash
 docker compose up -d --build
 docker compose logs -f
-\`\`\`
+~~~
 
-The service is configured with \`restart: unless-stopped\`. Its port is published only on \`127.0.0.1\`. For remote administration, prefer an SSH tunnel instead of exposing the dashboard to the public internet.
+The container restarts unless explicitly stopped. Its port is published only on 127.0.0.1. For remote access, use an SSH tunnel or a properly secured HTTPS reverse proxy; do not expose the control API directly to the public internet.
 
-## 24/7 deployment
+## 24/7 VPS deployment
 
-The included \`deploy/systemd/24-7-bot.service\` is an example for a Linux VPS. It expects the project at \`/opt/24-7-BOT\`, a virtual environment at \`/opt/24-7-BOT/.venv\`, and an environment file at \`/etc/24-7-bot.env\`.
+The included systemd service file is an example for a Linux VPS. It expects the repository at /opt/24-7-BOT, the virtual environment at /opt/24-7-BOT/.venv, and environment variables in /etc/24-7-bot.env.
 
-A VPS can continue running the bot while your Windows laptop is off. A bot cannot execute on the laptop while that laptop is fully shut down.
+A cloud VPS can continue running the bot while your Windows laptop is shut down. The service will still be subject to the hosting provider's availability, free-tier terms, and resource limits.
 
-## Where to add the bot's real work
+## Add the bot's actual task
 
-Implement the desired behavior in \`BotEngine.perform_bot_work()\` in \`src/bot24/engine.py\`. Keep each cycle safe to retry, avoid blocking the event loop, and store durable state in SQLite (or a dedicated database if the workload grows).
+Implement the intended work in BotEngine.perform_bot_work() in src/bot24/engine.py. Keep each cycle safe to retry, avoid blocking the event loop, and persist important state.
 
-Before enabling real actions, define:
-- what event or schedule should trigger the bot;
-- which accounts, APIs, websites, or local resources it may access;
-- which actions need explicit approval;
-- what limits, retries, and failure alerts are required.
+Before adding live actions, define:
+- what the bot should do and what triggers each action;
+- which websites, APIs, files, or accounts it may access;
+- which actions require confirmation;
+- acceptable rate limits, retry behavior, and failure alerts.
 
-## Security notes
+## Security and reliability
 
-- Keep \`.env\`, tokens, credentials, and database files out of Git.
-- Keep the dashboard bound to localhost unless remote access is protected.
-- Use SSH tunnelling or a properly authenticated HTTPS reverse proxy for remote access.
-- Use least-privilege credentials for every connected service.
-- Back up the SQLite database before upgrades or destructive operations.
+- Keep .env, credentials, and database files out of Git.
+- Use least-privilege credentials for integrations.
+- Keep the dashboard private or protect remote access with SSH/HTTPS and authentication.
+- Back up persistent data.
+- A 24/7 design aims for continuous operation but cannot guarantee zero downtime.
 
-## Roadmap
+## Next steps
 
-1. Specify the bot's actual purpose and allowed actions.
-2. Implement that behavior in the engine and add tests.
-3. Add the required integrations and operational alerts.
-4. Deploy to a free or paid 24/7 host after checking its uptime, resource, and account policies.
-5. Build a native Windows control application if you want a separately installable desktop interface.
+1. Specify the bot's real purpose and allowed actions.
+2. Implement and test that behavior.
+3. Add any required integrations and notifications.
+4. Deploy it to a 24/7 host after checking current free-tier and regional availability.
+5. Build a separate Windows desktop control panel later if needed.

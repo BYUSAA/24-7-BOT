@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>24-7-BOT · Control Room</title>
+  <style>
+    :root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #e8edf5; background: #0b1020; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top left, #17284a, #0b1020 48%); }
+    main { width: min(980px, calc(100% - 32px)); margin: 48px auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+    h1 { font-size: clamp(27px, 5vw, 40px); margin: 0 0 6px; letter-spacing: -1px; }
+    p { color: #9aa9bf; margin: 0; line-height: 1.6; }
+    .pill { border: 1px solid #315d49; color: #8ce0ae; background: #153324; border-radius: 99px; padding: 7px 12px; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .card { border: 1px solid #25334a; background: #111a2b; border-radius: 16px; padding: 20px; box-shadow: 0 14px 40px #0002; }
+    .label { font-size: 12px; color: #91a1ba; text-transform: uppercase; letter-spacing: .09em; }
+    .value { font-size: 27px; font-weight: 650; margin-top: 9px; overflow-wrap: anywhere; }
+    .section { margin-top: 16px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button { border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 650; cursor: pointer; background: #5b8cff; color: #081225; }
+    button.secondary { background: #263650; color: #e8edf5; }
+    input { width: min(420px, 100%); color: #e8edf5; background: #0b1322; border: 1px solid #34445d; border-radius: 9px; padding: 11px 12px; }
+    .events { list-style: none; padding: 0; margin: 14px 0 0; }
+    .events li { padding: 12px 0; border-top: 1px solid #25334a; color: #cbd5e1; font-size: 14px; overflow-wrap: anywhere; }
+    .muted { font-size: 13px; color: #91a1ba; }
+    #message { min-height: 22px; margin-top: 10px; color: #f5c77e; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } main { margin: 28px auto; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>24-7-BOT</h1>
+      <p>Bot runtime control room · local-first monitoring</p>
+    </div>
+    <span class="pill" id="health">Checking service…</span>
+  </header>
+  <section class="grid" aria-label="Bot status">
+    <article class="card"><div class="label">Worker status</div><div class="value" id="workerStatus">Loading</div></article>
+    <article class="card"><div class="label">Completed cycles</div><div class="value" id="cycles">—</div></article>
+    <article class="card"><div class="label">Last heartbeat (UTC)</div><div class="value" id="heartbeat" style="font-size:16px">—</div></article>
+  </section>
+  <section class="card section">
+    <div class="label">Controls</div>
+    <p style="margin-top:8px">Enter the BOT_API_TOKEN configured in your environment file to enable pause and resume.</p>
+    <div class="controls">
+      <input id="token" type="password" autocomplete="off" placeholder="Bearer token (kept in this page only)" aria-label="Control token">
+      <button id="pause">Pause worker</button>
+      <button class="secondary" id="resume">Resume worker</button>
+      <button class="secondary" id="refresh">Refresh</button>
+    </div>
+    <div id="message" role="status"></div>
+    <p class="muted">The current worker records a heartbeat only. Its real task has not been configured yet.</p>
+  </section>
+  <section class="card section">
+    <div class="label">Recent events</div>
+    <ul class="events" id="events"><li>Loading events…</li></ul>
+  </section>
+</main>
+<script>
+  const byId = (id) => document.getElementById(id);
+  async function refresh() {
+    try {
+      const [healthResponse, statusResponse, eventsResponse] = await Promise.all([
+        fetch('/healthz'), fetch('/api/status'), fetch('/api/events?limit=20')
+      ]);
+      if (!healthResponse.ok || !statusResponse.ok || !eventsResponse.ok) throw new Error('API request failed');
+      const status = await statusResponse.json();
+      const data = await eventsResponse.json();
+      byId('health').textContent = 'Service healthy';
+      byId('workerStatus').textContent = status.status;
+      byId('cycles').textContent = status.cycle_count;
+      byId('heartbeat').textContent = status.heartbeat_at || 'Waiting for first cycle';
+      const list = byId('events');
+      list.replaceChildren();
+      for (const event of data.events) {
+        const item = document.createElement('li');
+        item.textContent = event.created_at + ' · ' + event.level + ' · ' + event.message;
+        list.appendChild(item);
+      }
+      if (!data.events.length) {
+        const item = document.createElement('li');
+        item.textContent = 'No events recorded yet.';
+        list.appendChild(item);
+      }
+    } catch (error) {
+      byId('health').textContent = 'Service unavailable';
+      byId('workerStatus').textContent = 'Unknown';
+      byId('message').textContent = error.message;
+    }
+  }
+  async function control(action) {
+    byId('message').textContent = '';
+    try {
+      const response = await fetch('/api/control/' + action, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + byId('token').value }
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail || 'Control request failed');
+      byId('message').textContent = 'Worker ' + body.status + '.';
+      await refresh();
+    } catch (error) {
+      byId('message').textContent = error.message;
+    }
+  }
+  byId('pause').addEventListener('click', () => control('pause'));
+  byId('resume').addEventListener('click', () => control('resume'));
+  byId('refresh').addEventListener('click', refresh);
+  refresh();
+  setInterval(refresh, 10000);
+</script>
+</body>
+</html>
