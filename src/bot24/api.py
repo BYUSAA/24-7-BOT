@@ -7,7 +7,7 @@ import hmac
 from contextlib import asynccontextmanager, suppress
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
@@ -152,18 +152,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "paused"}
 
     @application.post("/api/control/resume")
-    async def resume_worker(request: Request, _authorized: Authorized) -> dict[str, str]:
+    async def resume_worker(request: Request, _authorized: None = Depends(require_control_token)) -> dict[str, str]:
         engine: BotEngine = request.app.state.engine
         engine.resume()
         return {"status": "running"}
 
     @application.get("/api/broker/ibkr/status")
-    async def ibkr_status(request: Request, _authorized: Authorized) -> dict[str, object]:
+    async def ibkr_status(request: Request, _authorized: None = Depends(require_control_token)) -> dict[str, object]:
         ibkr: IBKRReadOnlyClient = request.app.state.ibkr
         return ibkr.status()
 
     @application.post("/api/broker/ibkr/connect")
-    async def ibkr_connect(request: Request, _authorized: Authorized) -> dict[str, object]:
+    async def ibkr_connect(request: Request, _authorized: None = Depends(require_control_token)) -> dict[str, object]:
         ibkr: IBKRReadOnlyClient = request.app.state.ibkr
         try:
             return await asyncio.to_thread(ibkr.connect)
@@ -171,7 +171,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @application.post("/api/broker/ibkr/disconnect")
-    async def ibkr_disconnect(request: Request, _authorized: Authorized) -> dict[str, object]:
+    async def ibkr_disconnect(request: Request, _authorized: None = Depends(require_control_token)) -> dict[str, object]:
         ibkr: IBKRReadOnlyClient = request.app.state.ibkr
         return ibkr.disconnect()
 
@@ -179,7 +179,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def ibkr_quote(
         payload: ContractRequest,
         request: Request,
-        _authorized: Authorized,
+        _authorized: None = Depends(require_control_token),
     ) -> dict[str, object]:
         ibkr: IBKRReadOnlyClient = request.app.state.ibkr
         paper: PaperBroker = request.app.state.paper
@@ -199,7 +199,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.get("/api/broker/ibkr/history")
     async def ibkr_history(
         request: Request,
-        _authorized: Authorized,
+        _authorized: None = Depends(require_control_token),
         symbol: str = Query(min_length=1, max_length=20, pattern=r"^[A-Za-z0-9.\-]+$"),
         sec_type: Literal["STK", "CASH", "FUT", "IND"] = "STK",
         exchange: str = "SMART",
@@ -221,14 +221,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=503 if isinstance(exc, IBKRUnavailable) else 400, detail=str(exc)) from exc
 
     @application.get("/api/paper/account")
-    async def paper_account(request: Request, _authorized: Authorized) -> dict[str, object]:
+    async def paper_account(request: Request, _authorized: None = Depends(require_control_token)) -> dict[str, object]:
         paper: PaperBroker = request.app.state.paper
         return {"account": paper.account_state(), "positions": paper.positions()}
 
     @application.get("/api/paper/orders")
     async def paper_orders(
         request: Request,
-        _authorized: Authorized,
+        _authorized: None = Depends(require_control_token),
         limit: int = Query(default=50, ge=1, le=200),
     ) -> dict[str, object]:
         paper: PaperBroker = request.app.state.paper
@@ -238,7 +238,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def paper_open_order(
         payload: PaperEntryRequest,
         request: Request,
-        _authorized: Authorized,
+        _authorized: None = Depends(require_control_token),
     ) -> dict[str, object]:
         ibkr: IBKRReadOnlyClient = request.app.state.ibkr
         paper: PaperBroker = request.app.state.paper
@@ -274,7 +274,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def paper_close_position(
         payload: PaperCloseRequest,
         request: Request,
-        _authorized: Authorized,
+        _authorized: None = Depends(require_control_token),
     ) -> dict[str, object]:
         ibkr: IBKRReadOnlyClient = request.app.state.ibkr
         paper: PaperBroker = request.app.state.paper
