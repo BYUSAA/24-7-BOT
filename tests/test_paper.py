@@ -151,3 +151,48 @@ def test_fetched_mark_triggers_local_take_profit(tmp_path):
     assert exit_result["trigger"] == "take_profit"
     assert exit_result["status"] == "CLOSED"
     assert broker.positions() == []
+
+
+def test_non_stock_asset_classes_are_blocked_from_local_paper_execution(tmp_path):
+    broker = make_broker(tmp_path)
+    for sec_type, symbol, currency in (
+        ("CASH", "EUR.USD", "USD"),
+        ("FUT", "ES", "USD"),
+        ("IND", "SPX", "USD"),
+    ):
+        try:
+            broker.open_position(
+                symbol=symbol,
+                sec_type=sec_type,
+                exchange="SMART",
+                currency=currency,
+                direction=Direction.LONG,
+                quantity=Decimal("1"),
+                reference_price=Decimal("10"),
+                stop_price=Decimal("9"),
+                target_price=Decimal("11"),
+            )
+        except ValueError as exc:
+            assert "supports USD stocks only" in str(exc)
+        else:
+            raise AssertionError(f"{sec_type} paper execution was not blocked")
+
+
+def test_non_usd_stock_is_blocked_from_local_paper_execution(tmp_path):
+    broker = make_broker(tmp_path)
+    try:
+        broker.open_position(
+            symbol="VOD",
+            sec_type="STK",
+            exchange="LSE",
+            currency="GBP",
+            direction=Direction.LONG,
+            quantity=Decimal("1"),
+            reference_price=Decimal("10"),
+            stop_price=Decimal("9"),
+            target_price=Decimal("11"),
+        )
+    except ValueError as exc:
+        assert "USD-denominated" in str(exc)
+    else:
+        raise AssertionError("Non-USD stock paper execution was not blocked")

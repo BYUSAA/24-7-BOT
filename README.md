@@ -9,8 +9,10 @@ This stage adds:
 - Standard paper ports only: TWS 7497 and IB Gateway 4002.
 - Read-only market snapshots and historical bars for stocks, FX, futures, and indices.
 - A separate local USD 100 paper portfolio stored in SQLite.
-- Long and short local simulated entries and manual paper closes.
+- Long and short local simulated entries for USD-denominated stocks and manual paper closes.
 - Configurable simulation slippage and commission.
+
+The IBKR quote/history adapter can request stock, FX, futures, and index data, but the local $100 paper ledger currently executes USD stocks only. FX requires currency-conversion accounting; futures require contract multipliers and margin models; index values themselves are not directly tradable contracts. Crypto execution requires a separate crypto venue adapter. Those asset classes are intentionally blocked from paper order entry until their own instrument models are implemented.
 - Pre-trade checks for position risk, aggregate open risk, daily loss, drawdown, exposure and loss streak.
 - Authenticated dashboard and API controls.
 - Automated tests and setup instructions.
@@ -62,7 +64,13 @@ Start the app:
 .\.venv\Scripts\python.exe -m bot24.main
 ~~~
 
-Open http://127.0.0.1:8080 and enter the BOT_API_TOKEN from .env. Keep the dashboard bound to localhost. Do not expose the control API to the public internet.
+Generate a private control token in PowerShell:
+
+~~~powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+~~~
+
+Put the result after BOT_API_TOKEN= in .env. Open http://127.0.0.1:8080 and enter that token in the dashboard. Keep the dashboard bound to localhost. Do not expose the control API to the public internet.
 
 ## IBKR paper setup
 
@@ -72,7 +80,7 @@ Keep the TWS/IB Gateway "Read-Only API" setting enabled. This app has no broker 
 
 ## Local paper portfolio
 
-The local portfolio begins with $100.00 USD and persists in the database file configured by BOT_DATABASE_PATH. It is independent of the balance shown by IBKR's own paper account.
+The local portfolio begins with $100.00 USD and persists in the database file configured by BOT_DATABASE_PATH. It is independent of the balance shown by IBKR's own paper account. The first local execution model permits USD-denominated stocks only; FX/futures/index/crypto data can be researched but cannot yet be sent to the local paper ledger.
 
 Default simulation assumptions:
 - Slippage: 5 basis points.

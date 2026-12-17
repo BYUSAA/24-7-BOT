@@ -78,6 +78,8 @@ A quote being available does not mean the related instrument is enabled for trad
 - Futures: FUT, requires a contract expiry such as 202703 and a valid exchange.
 - Indices: IND, subject to IBKR contract definitions and market-data permissions.
 
+These other instrument classes are currently available for read-only market-data research only. Local paper order entry is restricted to USD-denominated stocks because a correct FX currency-conversion ledger, futures multiplier/margin model, and index-product mapping have not yet been implemented. Crypto needs a separate exchange data/execution adapter.
+
 Contract details, minimum sizes, tick sizes, multiplier, trading hours, and currency conversion must be validated before extending the simulator to production-grade portfolio accounting.
 
 ## 8. Paper order and exit behaviour

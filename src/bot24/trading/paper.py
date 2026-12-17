@@ -293,6 +293,19 @@ class PaperBroker:
         symbol = symbol.strip().upper()
         if not symbol or len(symbol) > 24:
             raise PaperTradingError("Invalid symbol")
+        # A USD cash-equity model cannot safely price FX, futures multipliers,
+        # or index products. Those may be researched from IBKR data, but not
+        # paper-executed until instrument metadata and currency conversion exist.
+        if sec_type.upper() != "STK":
+            raise PaperTradingError(
+                "The current local paper ledger supports USD stocks only. "
+                "FX, futures, indices, and crypto require dedicated sizing, "
+                "contract-multiplier, margin, and currency-conversion models."
+            )
+        if currency.upper() != "USD":
+            raise PaperTradingError(
+                "The current local paper ledger supports USD-denominated stocks only."
+            )
         if any(not x.is_finite() or x <= ZERO for x in (quantity, reference_price, stop_price, target_price)):
             raise PaperTradingError("Quantity and prices must be finite and greater than zero")
 
