@@ -4,115 +4,226 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>24-7-BOT · Control Room</title>
+  <title>24-7-BOT · Paper Trading</title>
   <style>
     :root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #e8edf5; background: #0b1020; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top left, #17284a, #0b1020 48%); }
-    main { width: min(980px, calc(100% - 32px)); margin: 48px auto; }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
-    h1 { font-size: clamp(27px, 5vw, 40px); margin: 0 0 6px; letter-spacing: -1px; }
-    p { color: #9aa9bf; margin: 0; line-height: 1.6; }
-    .pill { border: 1px solid #315d49; color: #8ce0ae; background: #153324; border-radius: 99px; padding: 7px 12px; font-size: 13px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    .card { border: 1px solid #25334a; background: #111a2b; border-radius: 16px; padding: 20px; box-shadow: 0 14px 40px #0002; }
-    .label { font-size: 12px; color: #91a1ba; text-transform: uppercase; letter-spacing: .09em; }
-    .value { font-size: 27px; font-weight: 650; margin-top: 9px; overflow-wrap: anywhere; }
-    .section { margin-top: 16px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-    button { border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 650; cursor: pointer; background: #5b8cff; color: #081225; }
-    button.secondary { background: #263650; color: #e8edf5; }
-    input { width: min(420px, 100%); color: #e8edf5; background: #0b1322; border: 1px solid #34445d; border-radius: 9px; padding: 11px 12px; }
-    .events { list-style: none; padding: 0; margin: 14px 0 0; }
-    .events li { padding: 12px 0; border-top: 1px solid #25334a; color: #cbd5e1; font-size: 14px; overflow-wrap: anywhere; }
-    .muted { font-size: 13px; color: #91a1ba; }
-    #message { min-height: 22px; margin-top: 10px; color: #f5c77e; }
-    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } main { margin: 28px auto; } }
+    main { width: min(1120px, calc(100% - 32px)); margin: 38px auto; }
+    h1 { font-size: clamp(28px, 5vw, 40px); margin: 0 0 5px; letter-spacing: -1px; }
+    h2 { font-size: 18px; margin: 0 0 14px; }
+    p { color: #9aa9bf; margin: 0; line-height: 1.55; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:22px; }
+    .pill { display:inline-flex; border:1px solid #355477; color:#a9c9f7; background:#182d49; border-radius:99px; padding:7px 12px; font-size:12px; white-space:nowrap; }
+    .warn { border:1px solid #765b2e; background:#352a18; color:#f4d18b; border-radius:12px; padding:13px 15px; margin:16px 0; line-height:1.5; }
+    .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+    .layout { display:grid; grid-template-columns:1.1fr .9fr; gap:14px; margin-top:14px; }
+    .card { border:1px solid #25334a; background:#111a2b; border-radius:15px; padding:18px; box-shadow:0 14px 40px #0002; min-width:0; }
+    .label { font-size:11px; color:#91a1ba; text-transform:uppercase; letter-spacing:.09em; }
+    .value { font-size:25px; font-weight:700; margin-top:7px; overflow-wrap:anywhere; }
+    .muted { color:#91a1ba; font-size:12px; line-height:1.5; }
+    .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .spaced { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    input, select { width:100%; color:#e8edf5; background:#0b1322; border:1px solid #34445d; border-radius:9px; padding:10px 11px; min-width:0; }
+    label { display:block; color:#aebbd0; font-size:12px; margin-bottom:6px; }
+    .field { min-width:0; }
+    .formgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    button { border:0; border-radius:9px; padding:10px 14px; font-weight:650; cursor:pointer; background:#5b8cff; color:#081225; }
+    button.secondary { background:#263650; color:#e8edf5; }
+    button.danger { background:#63343b; color:#ffe1e3; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .controls { display:flex; flex-wrap:wrap; gap:9px; margin-top:12px; }
+    #message { min-height:22px; color:#f4d18b; margin-top:9px; font-size:13px; }
+    .tablewrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:13px; min-width:550px; }
+    th,td { text-align:left; padding:10px 9px; border-bottom:1px solid #25334a; white-space:nowrap; }
+    th { color:#91a1ba; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+    .positive { color:#8ce0ae; } .negative { color:#ff9b9b; }
+    #quote { margin-top:12px; color:#a9c9f7; font-size:13px; }
+    @media(max-width:850px){ .grid{grid-template-columns:repeat(2,1fr)} .layout{grid-template-columns:1fr} }
+    @media(max-width:520px){ main{margin:22px auto} header{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:1fr 1fr}.formgrid{grid-template-columns:1fr} }
   </style>
 </head>
 <body>
 <main>
   <header>
-    <div>
-      <h1>24-7-BOT</h1>
-      <p>Bot runtime control room · local-first monitoring</p>
-    </div>
-    <span class="pill" id="health">Checking service…</span>
+    <div><h1>24-7-BOT</h1><p>Interactive Brokers data · independent local paper portfolio</p></div>
+    <span class="pill">LIVE ORDER ROUTING DISABLED</span>
   </header>
-  <section class="grid" aria-label="Bot status">
-    <article class="card"><div class="label">Worker status</div><div class="value" id="workerStatus">Loading</div></article>
-    <article class="card"><div class="label">Completed cycles</div><div class="value" id="cycles">—</div></article>
-    <article class="card"><div class="label">Last heartbeat (UTC)</div><div class="value" id="heartbeat" style="font-size:16px">—</div></article>
-  </section>
-  <section class="card section">
-    <div class="label">Controls</div>
-    <p style="margin-top:8px">Enter the BOT_API_TOKEN configured in your environment file to enable pause and resume.</p>
-    <div class="controls">
-      <input id="token" type="password" autocomplete="off" placeholder="Bearer token (kept in this page only)" aria-label="Control token">
-      <button id="pause">Pause worker</button>
-      <button class="secondary" id="resume">Resume worker</button>
-      <button class="secondary" id="refresh">Refresh</button>
+
+  <div class="warn">
+    <strong>Paper-only safety:</strong> quotes are requested from IBKR, but this application does not submit, cancel, or modify IBKR orders. Trades are simulated locally against a separate USD $100 portfolio. It is not your IBKR account balance.
+  </div>
+
+  <section class="card">
+    <div class="spaced"><h2>Private control access</h2><span class="muted">Token stays in this page's memory only</span></div>
+    <div class="row">
+      <div class="field" style="flex:1;min-width:220px"><label for="token">BOT_API_TOKEN</label><input id="token" type="password" autocomplete="off" placeholder="Enter the token from .env"></div>
+      <button id="refresh">Refresh dashboard</button>
     </div>
     <div id="message" role="status"></div>
-    <p class="muted">The current worker records a heartbeat only. Its real task has not been configured yet.</p>
   </section>
-  <section class="card section">
-    <div class="label">Recent events</div>
-    <ul class="events" id="events"><li>Loading events…</li></ul>
+
+  <section class="card" style="margin-top:14px">
+    <div class="spaced"><h2>IBKR read-only connection</h2><span class="pill" id="ibkrStatus">Not connected</span></div>
+    <p class="muted">Log into PAPER mode first. Use TWS paper port 7497 or IB Gateway paper port 4002. Keep Read-Only API enabled.</p>
+    <div class="controls"><button id="connect">Connect to IBKR paper data</button><button id="disconnect" class="secondary">Disconnect</button></div>
+    <p id="ibkrDetails" class="muted" style="margin-top:10px">IBKR adapter is opt-in and disabled until configured.</p>
+  </section>
+
+  <section class="grid" style="margin-top:14px">
+    <article class="card"><div class="label">Simulated equity</div><div class="value" id="equity">$100.00</div></article>
+    <article class="card"><div class="label">Available cash</div><div class="value" id="cash">$100.00</div></article>
+    <article class="card"><div class="label">Total paper P&amp;L</div><div class="value" id="pnl">$0.00</div></article>
+    <article class="card"><div class="label">Open positions</div><div class="value" id="openPositions">0</div></article>
+  </section>
+
+  <section class="layout">
+    <article class="card">
+      <h2>Paper trade simulator</h2>
+      <p class="muted" style="margin-bottom:14px">Fetch a quote, then simulate a local fill. The simulator applies slippage, commission and risk checks.</p>
+      <div class="formgrid">
+        <div class="field"><label for="symbol">Symbol / pair</label><input id="symbol" value="AAPL" maxlength="20"></div>
+        <div class="field"><label for="secType">Instrument type</label>
+          <select id="secType"><option value="STK">Stock (STK)</option><option value="CASH">Forex pair (CASH)</option><option value="FUT">Future (FUT)</option><option value="IND">Index (IND)</option></select>
+        </div>
+        <div class="field"><label for="exchange">Exchange</label><input id="exchange" value="SMART"></div>
+        <div class="field"><label for="currency">Currency</label><input id="currency" value="USD" maxlength="3"></div>
+        <div class="field"><label for="expiry">Futures expiry (YYYYMM)</label><input id="expiry" placeholder="Required for FUT"></div>
+        <div class="field"><label for="direction">Direction</label><select id="direction"><option value="long">Long</option><option value="short">Short</option></select></div>
+        <div class="field"><label for="quantity">Quantity</label><input id="quantity" type="number" min="0.00000001" step="any" value="1"></div>
+        <div class="field"><label for="stop">Stop price</label><input id="stop" type="number" min="0.00000001" step="any" placeholder="Protective stop"></div>
+        <div class="field"><label for="target">Target price</label><input id="target" type="number" min="0.00000001" step="any" placeholder="Profit target"></div>
+      </div>
+      <div class="controls">
+        <button id="fetchQuote" class="secondary">Fetch quote / check stops</button>
+        <button id="placePaper">Simulate paper entry</button>
+      </div>
+      <div id="quote"></div>
+      <p class="muted" style="margin-top:10px">Stop/target checks run when a fresh quote is requested. This version does not run a continuous tick stream.</p>
+    </article>
+
+    <article class="card">
+      <h2>Risk settings</h2>
+      <p class="muted">Initial local simulation guardrails; not a performance guarantee.</p>
+      <table style="min-width:0;margin-top:9px"><tbody>
+        <tr><td>Risk per trade</td><td>0.25% equity</td></tr>
+        <tr><td>Aggregate open risk</td><td>1.00%</td></tr>
+        <tr><td>Daily loss lockout</td><td>1.00%</td></tr>
+        <tr><td>Maximum drawdown lockout</td><td>5.00%</td></tr>
+        <tr><td>Gross leverage ceiling</td><td>1.00×</td></tr>
+        <tr><td>Maximum open positions</td><td>3</td></tr>
+        <tr><td>Loss-streak lockout</td><td>4 losses</td></tr>
+      </tbody></table>
+      <p class="muted" style="margin-top:12px">Default simulation costs: 5 bps slippage and 1 bp commission. Failed risk checks reject the paper entry.</p>
+    </article>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <div class="spaced"><h2>Open paper positions</h2><span class="muted">A fetched quote updates marks and checks stop/target</span></div>
+    <div class="tablewrap"><table><thead><tr><th>Symbol</th><th>Direction</th><th>Quantity</th><th>Average</th><th>Mark</th><th>Unrealized P&amp;L</th><th></th></tr></thead><tbody id="positions"><tr><td colspan="7">No positions yet.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <h2>Paper order history</h2>
+    <div class="tablewrap"><table><thead><tr><th>Time</th><th>Symbol</th><th>Action</th><th>Quantity</th><th>Fill</th><th>Fees</th><th>Realized P&amp;L</th><th>Status</th></tr></thead><tbody id="orders"><tr><td colspan="8">No paper orders yet.</td></tr></tbody></table></div>
   </section>
 </main>
 <script>
-  const byId = (id) => document.getElementById(id);
+  const $ = (id) => document.getElementById(id);
+  const auth = () => ({ Authorization: 'Bearer ' + $('token').value });
+  const money = (n) => '$' + Number(n).toFixed(2);
+  async function api(url, options = {}) {
+    const response = await fetch(url, { ...options, headers: { ...auth(), ...(options.headers || {}) } });
+    const body = await response.json();
+    if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail || body));
+    return body;
+  }
+  function contractForm() {
+    return {
+      symbol: $('symbol').value.trim().toUpperCase(),
+      sec_type: $('secType').value,
+      exchange: $('exchange').value.trim().toUpperCase(),
+      currency: $('currency').value.trim().toUpperCase(),
+      expiry: $('expiry').value.trim() || null
+    };
+  }
   async function refresh() {
     try {
-      const [healthResponse, statusResponse, eventsResponse] = await Promise.all([
-        fetch('/healthz'), fetch('/api/status'), fetch('/api/events?limit=20')
+      const [ibkr, account, orders] = await Promise.all([
+        api('/api/broker/ibkr/status'), api('/api/paper/account'), api('/api/paper/orders?limit=25')
       ]);
-      if (!healthResponse.ok || !statusResponse.ok || !eventsResponse.ok) throw new Error('API request failed');
-      const status = await statusResponse.json();
-      const data = await eventsResponse.json();
-      byId('health').textContent = 'Service healthy';
-      byId('workerStatus').textContent = status.status;
-      byId('cycles').textContent = status.cycle_count;
-      byId('heartbeat').textContent = status.heartbeat_at || 'Waiting for first cycle';
-      const list = byId('events');
-      list.replaceChildren();
-      for (const event of data.events) {
-        const item = document.createElement('li');
-        item.textContent = event.created_at + ' · ' + event.level + ' · ' + event.message;
-        list.appendChild(item);
-      }
-      if (!data.events.length) {
-        const item = document.createElement('li');
-        item.textContent = 'No events recorded yet.';
-        list.appendChild(item);
-      }
-    } catch (error) {
-      byId('health').textContent = 'Service unavailable';
-      byId('workerStatus').textContent = 'Unknown';
-      byId('message').textContent = error.message;
+      $('ibkrStatus').textContent = ibkr.connected ? 'Connected · configured paper port' : (ibkr.enabled ? 'Not connected' : 'Disabled');
+      $('ibkrDetails').textContent = 'SDK installed: ' + ibkr.sdk_installed + ' · host: ' + ibkr.host + ' · port: ' + ibkr.port + ' · broker order submission: ' + ibkr.order_submission;
+      const a = account.account;
+      $('equity').textContent = money(a.equity);
+      $('cash').textContent = money(a.cash);
+      $('pnl').textContent = money(a.total_pnl);
+      $('pnl').className = 'value ' + (Number(a.total_pnl) >= 0 ? 'positive' : 'negative');
+      $('openPositions').textContent = String(account.positions.length);
+      renderPositions(account.positions);
+      renderOrders(orders.orders);
+    } catch (error) { $('message').textContent = error.message; }
+  }
+  function renderPositions(positions) {
+    const body = $('positions'); body.replaceChildren();
+    if (!positions.length) { body.innerHTML = '<tr><td colspan="7">No positions open.</td></tr>'; return; }
+    for (const p of positions) {
+      const tr = document.createElement('tr');
+      const values = [p.symbol,p.direction,p.quantity,p.average_price,p.mark_price,money(p.unrealized_pnl)];
+      for (const value of values) { const td=document.createElement('td'); td.textContent=String(value); tr.appendChild(td); }
+      const td=document.createElement('td'); const btn=document.createElement('button'); btn.className='danger'; btn.textContent='Close';
+      btn.addEventListener('click',()=>closePosition(p)); td.appendChild(btn); tr.appendChild(td); body.appendChild(tr);
     }
   }
-  async function control(action) {
-    byId('message').textContent = '';
+  function renderOrders(orders) {
+    const body=$('orders'); body.replaceChildren();
+    if (!orders.length) { body.innerHTML='<tr><td colspan="8">No paper orders yet.</td></tr>'; return; }
+    for (const o of orders) {
+      const tr=document.createElement('tr');
+      const values=[o.created_at,o.symbol,o.action,o.quantity,o.fill_price || '—',o.commission,o.realized_pnl,o.status];
+      for (const value of values) { const td=document.createElement('td'); td.textContent=String(value); tr.appendChild(td); }
+      body.appendChild(tr);
+    }
+  }
+  async function fetchQuote() {
+    const result=await api('/api/broker/ibkr/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(contractForm())});
+    $('quote').textContent='IBKR price: '+result.price+' ('+result.price_source+', '+result.market_data_label+'). Received '+result.received_at+'.';
+    if (result.paper_auto_exit) $('message').textContent='Paper position auto-closed by '+result.paper_auto_exit.trigger+'. Realized P&L: '+money(result.paper_auto_exit.realized_pnl);
+    await refresh();
+  }
+  async function closePosition(position) {
     try {
-      const response = await fetch('/api/control/' + action, {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + byId('token').value }
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.detail || 'Control request failed');
-      byId('message').textContent = 'Worker ' + body.status + '.';
+      const result=await api('/api/paper/positions/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        symbol:position.symbol, sec_type:position.sec_type, exchange:position.exchange,
+        currency:position.currency, expiry:position.expiry, quantity:null
+      })});
+      $('message').textContent='Position closed in local paper simulation. Realized P&L: '+money(result.realized_pnl);
       await refresh();
-    } catch (error) {
-      byId('message').textContent = error.message;
-    }
+    } catch(error) { $('message').textContent=error.message; }
   }
-  byId('pause').addEventListener('click', () => control('pause'));
-  byId('resume').addEventListener('click', () => control('resume'));
-  byId('refresh').addEventListener('click', refresh);
+  $('connect').addEventListener('click',async()=>{
+    try { const result=await api('/api/broker/ibkr/connect',{method:'POST'}); $('message').textContent='IBKR data connection ready.'; $('ibkrDetails').textContent=JSON.stringify(result); await refresh(); }
+    catch(error){ $('message').textContent=error.message; }
+  });
+  $('disconnect').addEventListener('click',async()=>{
+    try { await api('/api/broker/ibkr/disconnect',{method:'POST'}); $('message').textContent='IBKR data connection closed.'; await refresh(); }
+    catch(error){ $('message').textContent=error.message; }
+  });
+  $('fetchQuote').addEventListener('click',async()=>{
+    try { await fetchQuote(); } catch(error) { $('message').textContent=error.message; }
+  });
+  $('placePaper').addEventListener('click',async()=>{
+    try {
+      const payload={...contractForm(),direction:$('direction').value,quantity:$('quantity').value,stop_price:$('stop').value,target_price:$('target').value};
+      const result=await api('/api/paper/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      $('quote').textContent='IBKR price: '+result.market_quote.price+' ('+result.market_quote.price_source+', '+result.market_quote.market_data_label+'). Simulated fill: '+result.fill_price;
+      $('message').textContent='Local paper fill recorded. No order was sent to IBKR.';
+      await refresh();
+    } catch(error) { $('message').textContent=error.message; }
+  });
+  $('refresh').addEventListener('click',refresh);
   refresh();
-  setInterval(refresh, 10000);
 </script>
 </body>
 </html>

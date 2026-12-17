@@ -2,35 +2,29 @@
 
 A Python-based, multi-asset trading research platform scaffold for Windows 11 development and eventual 24/7 VPS operation.
 
-**Important current status:** this is not a live trading bot. The runtime currently runs a heartbeat, stores SQLite status/events, exposes a private dashboard, and includes an initial risk-check module and transparent market-regime classifier. It does not connect to brokers, ingest live market data, generate trading signals, or submit orders.
+## Current version: IBKR read-only market data + local USD 100 paper portfolio
 
-The trading-system design and data-source research are in [docs/TRADING_SYSTEM_DESIGN.md](docs/TRADING_SYSTEM_DESIGN.md).
+This stage adds:
+- An opt-in, localhost-only Interactive Brokers TWS API connector.
+- Standard paper ports only: TWS 7497 and IB Gateway 4002.
+- Read-only market snapshots and historical bars for stocks, FX, futures, and indices.
+- A separate local USD 100 paper portfolio stored in SQLite.
+- Long and short local simulated entries and manual paper closes.
+- Configurable simulation slippage and commission.
+- Pre-trade checks for position risk, aggregate open risk, daily loss, drawdown, exposure and loss streak.
+- Authenticated dashboard and API controls.
+- Automated tests and setup instructions.
 
-## Current capabilities
+**No broker order submission exists.** The adapter does not place, cancel, or modify IBKR orders. The local simulator uses quotes from IBKR, then records fills inside the 24-7-BOT SQLite database. The $100 balance is not your IBKR paper account balance.
 
-- Asynchronous background worker with pause, resume, and graceful shutdown.
-- SQLite persistence for runtime state and event history.
-- FastAPI dashboard and JSON status/control API.
-- Bearer-token protection for pause and resume controls.
-- Validated long/short trade intent models.
-- Deterministic pre-trade risk checks for trade risk, aggregate open risk, daily loss, drawdown, position count, loss streak, and gross leverage.
-- Baseline price-series regime labels: uptrend, downtrend, range, and low/normal/high volatility.
-- Docker Compose restart configuration and persistent data volume.
-- Linux systemd service example for VPS deployment.
-- Windows PowerShell setup script and automated tests.
-- GitHub Actions test workflow.
-
-## Safety and performance claims
-
-A 90% win rate or account doubling every 2.5 days cannot be promised. The project must evaluate net expectancy after costs, average win/loss, profit factor, drawdown, tail losses, and out-of-sample performance. Strategy candidates must be tested in chronological walk-forward and paper-trading stages. Live execution remains disabled and is not implemented in this scaffold.
-
-The initial risk defaults are conservative simulation guardrails, not personalized financial advice and not a guarantee against losses. Do not use the project with a funded trading account until the venue-specific implementation, permissions, risk rules, and tests have been reviewed.
+The actual strategy-generation, market scanning, autonomous signals, optimization and automatic learning systems are not implemented yet. The bot does not automatically trade. The dashboard currently provides manual simulated entries and exits for integration testing.
 
 ## Requirements
 
 - Python 3.12 or newer.
-- Windows 11 for local development, or Linux for VPS hosting.
-- Internet to install dependencies and access live data sources when those are added.
+- Windows 11 for local development.
+- IBKR Trader Workstation (TWS) or IB Gateway, logged into Paper Trading.
+- The official IBKR TWS API Python client for quotes and historical bars.
 
 ## Run on Windows 11
 
@@ -39,87 +33,94 @@ Open PowerShell in the repository folder:
 ~~~powershell
 Copy-Item .env.example .env
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-python -m bot24.main
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ~~~
 
-Open http://127.0.0.1:8080 in your browser.
-
-The dashboard binds to localhost by default. Keep it private. Do not expose the control API directly to the public internet.
-
-## Configuration
-
-Copy .env.example to .env. Set BOT_API_TOKEN to a long, random secret before using pause/resume controls. Generate one in PowerShell:
+Install the official IBKR Python client from the TWS API download. See [IBKR paper setup](docs/IBKR_PAPER_SETUP.md). The installation script targets the project virtual environment:
 
 ~~~powershell
-[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+.\scripts\install-ibapi.ps1 -PythonClientPath "C:\path\to\IBJts\source\pythonclient"
 ~~~
 
-Important settings:
+Then edit .env:
 
-| Variable | Purpose | Default |
-|---|---|---|
-| BOT_ENVIRONMENT | Environment label | development |
-| BOT_DATABASE_PATH | SQLite file | data/bot.db |
-| BOT_HEARTBEAT_INTERVAL_SECONDS | Worker cycle interval | 30 |
-| BOT_API_HOST | API bind address | 127.0.0.1 |
-| BOT_API_PORT | API port | 8080 |
-| BOT_API_TOKEN | Bearer token for control endpoints | empty (controls disabled) |
+~~~dotenv
+IBKR_ENABLED=true
+IBKR_HOST=127.0.0.1
+IBKR_PORT=7497
+IBKR_CLIENT_ID=27
+IBKR_TIMEOUT_SECONDS=10
+PAPER_STARTING_CASH=100.00
+PAPER_SLIPPAGE_BPS=5
+PAPER_COMMISSION_BPS=1
+~~~
 
-Never commit .env, passwords, API keys, private keys, wallet seed phrases, or database files.
-
-## Dashboard and API
-
-- GET / — browser dashboard.
-- GET /healthz — process and database health.
-- GET /api/status — worker status, last heartbeat, and cycle count.
-- GET /api/events — recent event history.
-- POST /api/control/pause — pause worker (Bearer token required).
-- POST /api/control/resume — resume worker (Bearer token required).
-
-Example PowerShell request:
+Start the app:
 
 ~~~powershell
-$headers = @{ Authorization = "Bearer YOUR_BOT_API_TOKEN" }
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/api/control/pause -Headers $headers
+.\.venv\Scripts\python.exe -m bot24.main
 ~~~
 
-## Run tests
+Open http://127.0.0.1:8080 and enter the BOT_API_TOKEN from .env. Keep the dashboard bound to localhost. Do not expose the control API to the public internet.
+
+## IBKR paper setup
+
+See [docs/IBKR_PAPER_SETUP.md](docs/IBKR_PAPER_SETUP.md) for downloading TWS/IB Gateway, installing the official API client, enabling a socket connection, using the correct paper port, and understanding market-data permissions.
+
+Keep the TWS/IB Gateway "Read-Only API" setting enabled. This app has no broker order-submission code.
+
+## Local paper portfolio
+
+The local portfolio begins with $100.00 USD and persists in the database file configured by BOT_DATABASE_PATH. It is independent of the balance shown by IBKR's own paper account.
+
+Default simulation assumptions:
+- Slippage: 5 basis points.
+- Commission: 1 basis point.
+- Maximum risk per trade: 0.25% of equity.
+- Maximum aggregate open risk: 1% of equity.
+- Daily loss lockout: 1%.
+- Drawdown lockout: 5%.
+- Gross leverage ceiling: 1.0x.
+- Maximum open positions: 3.
+- Consecutive-loss lockout: 4.
+
+These are initial development guardrails, not calibrated strategy settings or guarantees against losses. A quote may be delayed or unavailable. Fill prices in this local simulator are illustrative and simplified; IBKR paper simulation and real execution can behave differently.
+
+Changing PAPER_STARTING_CASH after the portfolio has been initialized does not reset an existing account. Preserve the database if you want to retain your paper trade journal.
+
+## API
+
+All paper account and IBKR connection endpoints require a Bearer token.
+
+- GET / — dashboard.
+- GET /healthz — health.
+- GET /api/status — runtime status.
+- GET /api/events — runtime events.
+- GET /api/broker/ibkr/status — read-only adapter status.
+- POST /api/broker/ibkr/connect — connect to local TWS/IB Gateway.
+- POST /api/broker/ibkr/disconnect — close data connection.
+- POST /api/broker/ibkr/quote — fetch a market-data snapshot.
+- GET /api/broker/ibkr/history — fetch historical bars.
+- GET /api/paper/account — local paper equity and positions.
+- GET /api/paper/orders — local paper order history.
+- POST /api/paper/orders — simulate a local paper entry using an IBKR quote.
+- POST /api/paper/positions/close — simulate a local close using an IBKR quote.
+
+There is no API route for submitting orders to IBKR.
+
+## Tests
 
 ~~~powershell
-python -m pytest
+.\.venv\Scripts\python.exe -m pytest
 ~~~
 
-## Run with Docker
+## 24/7 VPS limitation
 
-1. Copy .env.example to .env.
-2. Set a strong BOT_API_TOKEN in .env.
-3. Run:
+The project has a systemd service and Docker restart setup for the bot process. However, IBKR TWS/IB Gateway requires a logged-in GUI session, and IBKR documents manual re-authentication after the weekly server reset. A server deployment must account for that and must not be represented as guaranteed unattended 24/7 connectivity.
 
-~~~bash
-docker compose up -d --build
-docker compose logs -f
-~~~
+## Trading research and safety
 
-The container restarts unless explicitly stopped. Its port is published only on 127.0.0.1. For remote access, use an SSH tunnel or a secured HTTPS reverse proxy.
+See [docs/TRADING_SYSTEM_DESIGN.md](docs/TRADING_SYSTEM_DESIGN.md) for the broader multi-asset system architecture, source map, strategy validation approach and risk principles.
 
-## 24/7 VPS deployment
-
-The included systemd service is an example for a Linux VPS. It expects the repository at /opt/24-7-BOT, the virtual environment at /opt/24-7-BOT/.venv, and environment variables in /etc/24-7-bot.env.
-
-A cloud VPS can continue running the bot while your Windows laptop is shut down. Service availability still depends on the hosting provider, free-tier terms, and resource limits.
-
-## Next development stages
-
-1. Confirm one broker/exchange and begin with one asset class.
-2. Implement historical/live data adapters with approved APIs and data licences.
-3. Add data normalization, quality checks, instrument metadata, and market calendars.
-4. Build backtesting with spread, commissions, funding, slippage, and realistic fill assumptions.
-5. Add paper execution and persistent trade journal.
-6. Add versioned strategy experiments, walk-forward validation, and weekend review jobs.
-7. Add monitored shadow mode and operational alerts.
-8. Consider live execution only after explicit user approval and instrument-specific safeguards.
-
-See [Trading System Design](docs/TRADING_SYSTEM_DESIGN.md) for the full architecture, data-source feasibility notes, and decisions required.
+No software can guarantee a 90% win rate or doubling an account every 2.5 days. The system should evaluate net expectancy, costs, drawdown, tail risk and out-of-sample performance. Strategy automation and live trading remain future stages requiring additional tests and explicit approval.
