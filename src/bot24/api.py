@@ -117,7 +117,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    Authorized = Annotated[None, Depends(require_control_token)]
 
     @application.get("/", include_in_schema=False)
     async def dashboard() -> FileResponse:
@@ -147,7 +146,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"events": database.list_events(limit)}
 
     @application.post("/api/control/pause")
-    async def pause_worker(request: Request, _authorized: Authorized) -> dict[str, str]:
+    async def pause_worker(request: Request, _authorized: None = Depends(require_control_token)) -> dict[str, str]:
         engine: BotEngine = request.app.state.engine
         engine.pause()
         return {"status": "paused"}
